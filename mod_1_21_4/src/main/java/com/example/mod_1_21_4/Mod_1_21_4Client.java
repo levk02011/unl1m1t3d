@@ -10,9 +10,11 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 public class Mod_1_21_4Client implements ClientModInitializer {
     private static KeyBinding keyBinding;
@@ -39,11 +41,12 @@ public class Mod_1_21_4Client implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        KeyBinding.Category menuCategory = KeyBinding.Category.create(Identifier.of("mod_1_21_4", "menu"));
         keyBinding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.mod_1_21_4.open_menu",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
-                "category.mod_1_21_4.menu"
+                menuCategory
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -145,7 +148,7 @@ public class Mod_1_21_4Client implements ClientModInitializer {
         if (keyCode == GLFW.GLFW_KEY_UNKNOWN) {
             return "Not set";
         }
-        String name = InputUtil.fromKeyCode(keyCode, 0).getTranslationKey();
+        String name = InputUtil.fromKeyCode(new KeyInput(keyCode, 0, 0)).getTranslationKey();
         if (name.startsWith("key.keyboard.")) {
             return name.substring(13).toUpperCase();
         }

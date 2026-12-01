@@ -47,8 +47,21 @@ public class AncientBotHandler {
     private static int scanProgress = 0;
     private static Map<BlockPos, Integer> blockDensityMap = new HashMap<>();
     
-    // Отримуємо головний інстанс барітона для нашого гравця
-    private static final IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+    // Ліниво отримуємо інстанс барітона, щоб мод не падав при запуску без Baritone в папці mods
+    private static IBaritone getBaritone() {
+        try {
+            return BaritoneAPI.getProvider().getPrimaryBaritone();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void stopBaritone() {
+        IBaritone baritone = getBaritone();
+        if (baritone != null) {
+            baritone.getPathingBehavior().cancelEverything();
+        }
+    }
 
     public static void tick(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
@@ -80,6 +93,11 @@ public class AncientBotHandler {
     
     private static void moveToBlastCenterTick(ClientPlayerEntity player) {
         if (blastCenter == null) return;
+        IBaritone baritone = getBaritone();
+        if (baritone == null) {
+            emergencyExit(player, "Baritone недоступний");
+            return;
+        }
     
         // Якщо Барітон ще не йде нікуди — даємо йому ціль
         if (!baritone.getPathingBehavior().isPathing()) {
@@ -97,6 +115,8 @@ public class AncientBotHandler {
     }
 
     private static void lookAtPosition(ClientPlayerEntity player, BlockPos target) {
+        IBaritone baritone = getBaritone();
+        if (baritone == null) return;
         double dx = target.getX() + 0.5 - player.getX();
         double dz = target.getZ() + 0.5 - player.getZ();
         double dy = target.getY() + 0.5 - player.getEyeY();
@@ -106,6 +126,11 @@ public class AncientBotHandler {
     }
 
     private static void collectingTick(ClientPlayerEntity player) {
+        IBaritone baritone = getBaritone();
+        if (baritone == null) {
+            emergencyExit(player, "Baritone недоступний");
+            return;
+        }
         if (collectionIndex >= collectionPath.size()) {
             player.sendMessage(Text.literal("§6✓ Всі обломки зібрані."), false);
             baritone.getPathingBehavior().cancelEverything(); // Про всяк випадок стопаємо барітон
@@ -116,7 +141,7 @@ public class AncientBotHandler {
         BlockPos target = collectionPath.get(collectionIndex);
         
         // Якщо блок уже хтось зламав (або ми підібрали), переходимо до наступного
-        if (player.getWorld().getBlockState(target).isAir()) {
+        if (player.getEntityWorld().getBlockState(target).isAir()) {
             collectionIndex++;
             return;
         }
@@ -143,8 +168,8 @@ public class AncientBotHandler {
     private static void emergencyExit(ClientPlayerEntity player, String reason) {
         lastExitReason = reason;
         currentState = BotState.EMERGENCY_EXIT;
-        baritone.getPathingBehavior().cancelEverything(); // Обов'язково вимикаємо барітон при паніці!
-        player.networkHandler.sendCommand("hub");
+        stopBaritone(); // Обов'язково вимикаємо барітон при паніці!
+        player.networkHandler.sendChatCommand("hub");
         player.sendMessage(Text.literal("§c🚨 ЕВАКУАЦІЯ: " + reason), false);
     }
 
@@ -154,7 +179,7 @@ public class AncientBotHandler {
             lastExitReason = "Деактивовано користувачем";
             currentState = BotState.IDLE;
             
-            baritone.getPathingBehavior().cancelEverything(); // Стопаємо автобіг барітона
+            stopBaritone(); // Стопаємо автобіг барітона
             
             player.sendMessage(Text.literal("§c[AncientBot] Деактивовано! Baritone зупинено."), false);
         }
@@ -174,7 +199,7 @@ public class AncientBotHandler {
             if (potion != null) {
                 int slot = findInventorySlot(player, potion);
                 if (slot != -1) {
-                    player.getInventory().selectedSlot = slot;
+                    player.getInventory().setSelectedSlot(slot);
                     MinecraftClient.getInstance().options.useKey.setPressed(true);
                 }
             }
@@ -195,7 +220,7 @@ public class AncientBotHandler {
     }
 
     private static void scanningTick(ClientPlayerEntity player) {
-        World world = player.getWorld();
+        World world = player.getEntityWorld();
         int y = -SCAN_RADIUS + scanProgress;
         if (y > SCAN_RADIUS) { selectBlastCenter(player); return; }
         for (int x = -SCAN_RADIUS; x <= SCAN_RADIUS; x++) {
@@ -223,7 +248,7 @@ public class AncientBotHandler {
     private static void placingExplosiveTick(ClientPlayerEntity player) {
         int slot = findInventorySlot(player, new ItemStack(Items.TNT));
         if (slot != -1) {
-            player.getInventory().selectedSlot = slot;
+            player.getInventory().setSelectedSlot(slot);
             MinecraftClient.getInstance().interactionManager.interactBlock(player, Hand.MAIN_HAND, 
                 new BlockHitResult(Vec3d.ofCenter(blastCenter), Direction.UP, blastCenter, false));
             currentState = BotState.IGNITING;
@@ -233,7 +258,7 @@ public class AncientBotHandler {
     private static void ignitingTick(ClientPlayerEntity player) {
         int slot = findInventorySlot(player, new ItemStack(Items.FLINT_AND_STEEL));
         if (slot != -1) {
-            player.getInventory().selectedSlot = slot;
+            player.getInventory().setSelectedSlot(slot);
             MinecraftClient.getInstance().interactionManager.interactBlock(player, Hand.MAIN_HAND, 
                 new BlockHitResult(Vec3d.ofCenter(blastCenter), Direction.UP, blastCenter, false));
             currentState = BotState.EVACUATING;
@@ -241,14 +266,14 @@ public class AncientBotHandler {
     }
 
     private static void evacuatingTick(ClientPlayerEntity player) {
-        player.networkHandler.sendCommand("hub");
+        player.networkHandler.sendChatCommand("hub");
         currentState = BotState.WAITING_IN_HUB;
         stateStartTime = System.currentTimeMillis();
     }
 
     private static void waitingInHubTick(ClientPlayerEntity player) {
         if (System.currentTimeMillis() - stateStartTime >= HUB_DELAY) {
-            player.networkHandler.sendCommand("an 1");
+            player.networkHandler.sendChatCommand("an 1");
             currentState = BotState.RETURNING;
             stateStartTime = System.currentTimeMillis();
         }
@@ -264,7 +289,7 @@ public class AncientBotHandler {
         debrisLocations.clear();
         BlockPos p = player.getBlockPos();
         for (BlockPos bp : BlockPos.iterate(p.add(-20, -10, -20), p.add(20, 10, 20))) {
-            if (player.getWorld().getBlockState(bp).isOf(Blocks.ANCIENT_DEBRIS)) {
+            if (player.getEntityWorld().getBlockState(bp).isOf(Blocks.ANCIENT_DEBRIS)) {
                 debrisLocations.add(bp.toImmutable());
             }
         }
@@ -277,7 +302,7 @@ public class AncientBotHandler {
     }
 
     private static ItemStack findPotionInInventory(ClientPlayerEntity player) {
-        for (ItemStack stack : player.getInventory().main) {
+        for (ItemStack stack : player.getInventory().getMainStacks()) {
             if (stack.getItem() == Items.POTION) return stack;
         }
         return null;
@@ -292,6 +317,10 @@ public class AncientBotHandler {
 
     public static void activate(ClientPlayerEntity player) {
         if (currentState == BotState.IDLE) {
+            if (getBaritone() == null) {
+                player.sendMessage(Text.literal("§c[AncientBot] Baritone не знайдено! Додайте сумісний Baritone для 1.21.11 у папку mods."), false);
+                return;
+            }
             currentState = BotState.SCANNING;
             stateStartTime = System.currentTimeMillis();
             lastExitReason = "Невідомо";

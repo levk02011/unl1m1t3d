@@ -1,11 +1,11 @@
 package com.example.mod_1_21_4;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
@@ -76,9 +76,9 @@ public class FPI {
             int avatarY = currentY;
             context.fill(avatarX, avatarY, avatarX + 24, avatarY + 24, 0xFF444444);
             
-            // Виправлений рендер текстури для версії 1.21.4 (використовує RenderLayer.getGuiTextured)
+            // Рендер текстури для версії 1.21.11 (RenderPipelines.GUI_TEXTURED)
             Identifier steveTex = Identifier.of("minecraft", "textures/entity/steve.png");
-            context.drawTexture(RenderLayer::getGuiTextured, steveTex, avatarX + 4, avatarY + 4, 8.0f, 8.0f, 8, 8, 64, 64);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, steveTex, avatarX + 4, avatarY + 4, 8.0f, 8.0f, 8, 8, 64, 64);
             
             context.drawTextWithShadow(textRenderer, "Акаунт: §a" + funPayUser, textX + 32, currentY + 2, color);
             context.drawTextWithShadow(textRenderer, "Статус: §2Авторизовано", textX + 32, currentY + 12, color);
@@ -99,8 +99,7 @@ public class FPI {
 
         context.fill(consoleX, consoleY, consoleX + consoleWidth, consoleY + consoleHeight, 0xCC111111);
         
-        // Виправлено виклик drawBorder (прибрано перший зайвий аргумент 'context')
-        context.drawBorder(consoleX, consoleY, consoleWidth, consoleHeight, 0xFF555555);
+        context.drawStrokedRectangle(consoleX, consoleY, consoleWidth, consoleHeight, 0xFF555555);
         
         context.drawTextWithShadow(textRenderer, "Логи роботи модуля:", consoleX + 5, consoleY + 5, 0xFFFFAA00);
 
@@ -123,7 +122,7 @@ public class FPI {
             
             // Виправлено зауваження Dereferencing possible null pointer безпечною перевіркою
             if (client.player.networkHandler != null) {
-                client.player.networkHandler.sendCommand("clan money");
+                client.player.networkHandler.sendChatCommand("clan money");
             }
         }
     }
@@ -140,11 +139,11 @@ public class FPI {
 
         log("Отримано замовлення! Покупець: " + buyerName + " | Сума: " + amount);
 
-        player.networkHandler.sendCommand("clan withdraw " + amount);
+        player.networkHandler.sendChatCommand("clan withdraw " + amount);
         log("Виконано: /clan withdraw " + amount);
 
-        player.networkHandler.sendCommand("pay " + buyerName + " " + amount);
-        player.networkHandler.sendCommand("pay " + buyerName + " " + amount);
+        player.networkHandler.sendChatCommand("pay " + buyerName + " " + amount);
+        player.networkHandler.sendChatCommand("pay " + buyerName + " " + amount);
         log("Виконано двічі: /pay " + buyerName + " " + amount);
         log("Замовлення успішно виконано.");
     }

@@ -1,5 +1,5 @@
 plugins {
-	id 'fabric-loom' version '1.7.+'
+	id 'fabric-loom' version '1.14.+'
 	id 'maven-publish'
 }
 
@@ -38,11 +38,8 @@ dependencies {
 	// JSON support (Gson)
 	implementation "com.google.code.gson:gson:2.10.1"
 
-	// Інтеграція Baritone API під Minecraft 1.21.4.
-	// Використовуємо modImplementation + include, щоб API було доступне під час розробки та пакувалося в мод.
-	// Using proper semantic versioning for Baritone API
-	modImplementation "cabaletta:baritone-api:1.10.0"
-	include "cabaletta:baritone-api:1.10.0"
+	// Інтеграція Baritone API під Minecraft 1.21.4 (локальний API JAR замість відсутнього Maven-артефакту cabaletta:baritone-api:1.10.0)
+	compileOnly files("libs/baritone-api-1.17.0.jar")
 }
 
 processResources {

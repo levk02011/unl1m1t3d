@@ -2,7 +2,7 @@ package com.example.mod_1_21_4;
 
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.Items;
-import net.minecraft.item.PickaxeItem;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.text.Text;
 
 /**
@@ -125,7 +125,7 @@ public class cheker4ab {
     public static boolean hasPickaxe(ClientPlayerEntity player) {
         for (int i = 0; i < player.getInventory().size(); i++) {
             if (!player.getInventory().getStack(i).isEmpty()) {
-                if (player.getInventory().getStack(i).getItem() instanceof PickaxeItem) {
+                if (player.getInventory().getStack(i).isIn(ItemTags.PICKAXES)) {
                     return true;
                 }
             }
@@ -195,7 +195,7 @@ public class cheker4ab {
         int pickaxeCount = 0;
         for (int i = 0; i < player.getInventory().size(); i++) {
             if (!player.getInventory().getStack(i).isEmpty()) {
-                if (player.getInventory().getStack(i).getItem() instanceof PickaxeItem) {
+                if (player.getInventory().getStack(i).isIn(ItemTags.PICKAXES)) {
                     pickaxeCount += player.getInventory().getStack(i).getCount();
                 }
             }

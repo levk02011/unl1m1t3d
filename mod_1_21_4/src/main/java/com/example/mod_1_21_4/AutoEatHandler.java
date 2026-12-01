@@ -58,7 +58,7 @@ public class AutoEatHandler {
         }
 
         // Установити вибраний слот
-        player.getInventory().selectedSlot = Math.min(slotIndex, 8);
+        player.getInventory().setSelectedSlot(Math.min(slotIndex, 8));
 
         // Почати їсти - триватиме EATING_DURATION тиків
         eatingTicks = EATING_DURATION;

@@ -27,6 +27,93 @@ from modsintegrated import sync_mods
 minecraft_directory = os.path.abspath(os.path.join(os.path.dirname(__file__), 'minecraft'))
 os.makedirs(minecraft_directory, exist_ok=True)
 
+
+def get_java_major_version(java_exe):
+    """Return the major Java version reported by java or javac, or None."""
+    try:
+        result = subprocess.run([java_exe, '-version'], capture_output=True, text=True, timeout=5)
+    except Exception:
+        return None
+    if result.returncode != 0:
+        return None
+
+    output = (result.stdout or '') + '\n' + (result.stderr or '')
+    match = re.search(r'(?:version\s+"|javac\s+)([0-9]+(?:\.[0-9._+]+)*)', output)
+    if not match:
+        return None
+
+    parts = re.split(r'[._+]', match.group(1))
+    if parts[0] == '1' and len(parts) >= 2 and parts[1].isdigit():
+        return int(parts[1])
+    return int(parts[0]) if parts[0].isdigit() else None
+
+
+def iter_java_home_candidates():
+    """Yield unique candidate Java home directories in priority order."""
+    raw = []
+    java_home = os.environ.get('JAVA_HOME')
+    if java_home:
+        raw.append(java_home)
+
+    for tool in ('javac', 'javaw', 'java'):
+        path = shutil.which(tool)
+        if path:
+            raw.append(os.path.dirname(os.path.dirname(path)))
+
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    raw.extend([os.path.join(base_dir, 'jdk-21'), os.path.join(base_dir, 'jdk21')])
+
+    search_roots = []
+    local_app_data = os.environ.get('LOCALAPPDATA')
+    if local_app_data:
+        search_roots.append(os.path.join(local_app_data, 'Programs', 'Java'))
+
+    program_files = os.environ.get('ProgramFiles', r'C:\Program Files')
+    program_files_x86 = os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')
+    for vendor in ('Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'Amazon Corretto', 'BellSoft'):
+        search_roots.append(os.path.join(program_files, vendor))
+    search_roots.append(os.path.join(program_files_x86, 'Java'))
+
+    for root in search_roots:
+        if os.path.isdir(root):
+            for child in sorted(os.listdir(root), reverse=True):
+                raw.append(os.path.join(root, child))
+
+    seen = set()
+    for candidate in raw:
+        norm = os.path.normcase(os.path.abspath(candidate))
+        if norm not in seen and os.path.isdir(candidate):
+            seen.add(norm)
+            yield candidate
+
+
+def find_jdk_home(min_version=21, max_preferred=23):
+    """Find a JDK directory with working javac/java meeting version constraints."""
+    best_home = None
+    best_score = -1
+    javac_name = 'javac.exe' if os.name == 'nt' else 'javac'
+    java_name = 'java.exe' if os.name == 'nt' else 'java'
+
+    for home in iter_java_home_candidates():
+        javac_exe = os.path.join(home, 'bin', javac_name)
+        java_exe = os.path.join(home, 'bin', java_name)
+        if not (os.path.isfile(javac_exe) and os.path.isfile(java_exe)):
+            continue
+        version = get_java_major_version(javac_exe)
+        if version is None or version < min_version:
+            continue
+        if version == 21:
+            score = 2000
+        elif version <= max_preferred:
+            score = 1000 + version
+        else:
+            score = version
+        if score > best_score:
+            best_score = score
+            best_home = home
+
+    return best_home
+
 class LaunchThread(QThread):
     launch_setup_signal = pyqtSignal(str, str)
     progress_update_signal = pyqtSignal(int, int, str)
@@ -60,25 +147,7 @@ class LaunchThread(QThread):
         self.progress_update_signal.emit(self.progress, self.progress_max, self.progress_label)
 
     def get_java_version(self, java_exe):
-        try:
-            result = subprocess.run([java_exe, '-version'], capture_output=True, text=True, timeout=5)
-        except Exception:
-            return None
-
-        output = (result.stdout or '') + '\n' + (result.stderr or '')
-        match = re.search(r'version \"([0-9._]+)\"', output)
-        if not match:
-            return None
-
-        version_text = match.group(1)
-        if version_text.startswith('1.'):
-            parts = version_text.split('.')
-            if len(parts) >= 2 and parts[1].isdigit():
-                return int(parts[1])
-            return None
-
-        major = version_text.split('.')[0]
-        return int(major) if major.isdigit() else None
+        return get_java_major_version(java_exe)
 
     def find_java_executable(self):
         candidates = []
@@ -87,37 +156,31 @@ class LaunchThread(QThread):
             if path:
                 candidates.append(path)
 
-        java_home = os.environ.get('JAVA_HOME')
-        if java_home:
-            for candidate in ['javaw.exe', 'java.exe']:
-                candidate_path = os.path.join(java_home, 'bin', candidate)
-                if os.path.exists(candidate_path):
+        exe_names = ['javaw.exe', 'java.exe'] if os.name == 'nt' else ['java']
+        for home in iter_java_home_candidates():
+            for candidate in exe_names:
+                candidate_path = os.path.join(home, 'bin', candidate)
+                if os.path.isfile(candidate_path):
                     candidates.append(candidate_path)
-
-        program_files = os.environ.get('ProgramFiles', r'C:\Program Files')
-        program_files_x86 = os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')
-        for base in [program_files, program_files_x86]:
-            java_root = os.path.join(base, 'Java')
-            if os.path.isdir(java_root):
-                for child in sorted(os.listdir(java_root), reverse=True):
-                    for candidate in ['javaw.exe', 'java.exe']:
-                        candidate_path = os.path.join(java_root, child, 'bin', candidate)
-                        if os.path.exists(candidate_path):
-                            candidates.append(candidate_path)
+                    break
 
         unique_candidates = []
+        seen = set()
         for path in candidates:
-            if path not in unique_candidates:
+            norm = os.path.normcase(os.path.abspath(path))
+            if norm not in seen:
+                seen.add(norm)
                 unique_candidates.append(path)
 
         best_path = None
-        best_version = -1
+        best_score = -1
         for path in unique_candidates:
             version = self.get_java_version(path)
             if version is None:
                 continue
-            if version > best_version:
-                best_version = version
+            score = 2000 if version == 21 else version
+            if score > best_score:
+                best_score = score
                 best_path = path
 
         return best_path
@@ -127,9 +190,13 @@ class LaunchThread(QThread):
 
         install_minecraft_version(version=self.version_id, minecraft_directory=minecraft_directory, callback={ 'setStatus': self.update_progress_label, 'setProgress': self.update_progress, 'setMax': self.update_progress_max })
 
-        if self.version_id == '1.21.4':
+        if self.version_id == '1.21.11':
             mods_dir = os.path.join(minecraft_directory, 'mods')
             os.makedirs(mods_dir, exist_ok=True)
+            sync_mods()
+            old_fabric_api = os.path.join(mods_dir, 'fabric-api-0.115.1+1.21.4.jar')
+            if os.path.exists(old_fabric_api):
+                os.remove(old_fabric_api)
             mod_jar_src = os.path.join(os.path.dirname(__file__), 'mod_1_21_4', 'build', 'libs', 'mod_1_21_4-1.0.0.jar')
             mod_jar_dst = os.path.join(mods_dir, 'mod_1_21_4-1.0.0.jar')
             if os.path.exists(mod_jar_src):
@@ -143,8 +210,8 @@ class LaunchThread(QThread):
         if self.username == '':
             self.username = generate_username()[0]
         
-        if self.version_id == '1.21.4':
-            fabric_version = 'fabric-loader-0.19.2-1.21.4'
+        if self.version_id == '1.21.11':
+            fabric_version = 'fabric-loader-0.20.1-1.21.11'
             self.update_progress_label('Installing Fabric version...')
             
             java_exe = self.find_java_executable()
@@ -160,7 +227,7 @@ class LaunchThread(QThread):
                 return
 
             try:
-                install_fabric(minecraft_version=self.version_id, minecraft_directory=minecraft_directory, loader_version='0.19.2', callback={ 'setStatus': self.update_progress_label, 'setProgress': self.update_progress, 'setMax': self.update_progress_max }, java=java_exe)
+                install_fabric(minecraft_version=self.version_id, minecraft_directory=minecraft_directory, loader_version='0.20.1', callback={ 'setStatus': self.update_progress_label, 'setProgress': self.update_progress, 'setMax': self.update_progress_max }, java=java_exe)
             except Exception:
                 install_minecraft_version(version=self.version_id, minecraft_directory=minecraft_directory, callback={ 'setStatus': self.update_progress_label, 'setProgress': self.update_progress, 'setMax': self.update_progress_max })
                 self.update_progress_label('Fabric install failed, using manual Fabric launch fallback')
@@ -169,6 +236,7 @@ class LaunchThread(QThread):
             
             mods_dir = os.path.join(minecraft_directory, 'mods')
             os.makedirs(mods_dir, exist_ok=True)
+            sync_mods()
             mod_jar_src = os.path.join(os.path.dirname(__file__), 'mod_1_21_4', 'build', 'libs', 'mod_1_21_4-1.0.0.jar')
             mod_jar_dst = os.path.join(mods_dir, 'mod_1_21_4-1.0.0.jar')
             if os.path.exists(mod_jar_src):
@@ -179,8 +247,8 @@ class LaunchThread(QThread):
             else:
                 self.update_progress_label('Mod JAR not found, build the mod first')
 
-            fabric_api_url = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.115.1+1.21.4/fabric-api-0.115.1+1.21.4.jar'
-            fabric_api_dst = os.path.join(mods_dir, 'fabric-api-0.115.1+1.21.4.jar')
+            fabric_api_url = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.6+1.21.11/fabric-api-0.141.6+1.21.11.jar'
+            fabric_api_dst = os.path.join(mods_dir, 'fabric-api-0.141.6+1.21.11.jar')
             if not os.path.exists(fabric_api_dst):
                 try:
                     urllib.request.urlretrieve(fabric_api_url, fabric_api_dst)
@@ -291,7 +359,7 @@ class LaunchThread(QThread):
 
         libraries_path = os.path.join(minecraft_directory, 'libraries')
         version_jar = os.path.join(minecraft_directory, 'versions', self.version_id, f'{self.version_id}.jar')
-        fabric_loader_jar = os.path.join(libraries_path, 'net', 'fabricmc', 'fabric-loader', '0.19.2', 'fabric-loader-0.19.2.jar')
+        fabric_loader_jar = os.path.join(libraries_path, 'net', 'fabricmc', 'fabric-loader', '0.20.1', 'fabric-loader-0.20.1.jar')
         
         classpath = os.pathsep.join([os.path.join(libraries_path, '*'), version_jar, fabric_loader_jar])
         
@@ -307,7 +375,7 @@ class LaunchThread(QThread):
             '-Djava.library.path=natives',
             '-cp', classpath,
             'net.fabricmc.loader.launch.knot.KnotClient',
-            '--version', f'fabric-loader-0.19.2-{self.version_id}',
+            '--version', f'fabric-loader-0.20.1-{self.version_id}',
             '--accessToken', '0',
             '--gameDir', '.',
             '--assetsDir', 'assets',
@@ -380,7 +448,7 @@ class MainWindow(QMainWindow):
         
         # Вибір версії
         self.version_select = QComboBox(self.centralwidget)
-        self.version_select.addItem('1.21.4', '1.21.4')
+        self.version_select.addItem('1.21.11', '1.21.11')
         
         self.progress_spacer = QSpacerItem(20, 20, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Minimum)
         
@@ -448,38 +516,8 @@ class MainWindow(QMainWindow):
             self.start_progress_label.setVisible(True)
             self.start_button.setEnabled(False)
             
-            # --- НОВИЙ УНІВЕРСАЛЬНИЙ ПОШУК JDK ---
-            java_home = None
-            
-            # 1. Пробуємо витягнути компілятор javac безпосередньо через систему (shutil.which)
-            javac_path = shutil.which('javac')
-            if javac_path:
-                # Якщо знайшли 'javac.exe', піднімаємось на рівень вище з папки bin
-                java_home = os.path.dirname(os.path.dirname(javac_path))
-            
-            # 2. Якщо не знайшли, скануємо папки Java у Program Files
-            if not java_home:
-                possible_jdk_paths = []
-                program_files = os.environ.get('ProgramFiles', r'C:\Program Files')
-                jdk_root = os.path.join(program_files, 'Java')
-                
-                if os.path.isdir(jdk_root):
-                    for folder in os.listdir(jdk_root):
-                        # Шукаємо будь-які папки JDK (21, або інші нові, що підтримують 1.21.4)
-                        if "jdk" in folder.lower() or "zulu" in folder.lower() or "temurin" in folder.lower():
-                            possible_jdk_paths.append(os.path.join(jdk_root, folder))
-                
-                # Перевіряємо, де з них реально лежить працюючий javac.exe
-                for path in possible_jdk_paths:
-                    if os.path.exists(os.path.join(path, "bin", "javac.exe")):
-                        java_home = path
-                        break
-
-            # 3. Крайній випадок: якщо глобальні змінні вказують на JDK, але без явного javac у PATH
-            if not java_home:
-                env_java_home = os.environ.get('JAVA_HOME')
-                if env_java_home and os.path.exists(os.path.join(env_java_home, "bin", "javac.exe")):
-                    java_home = env_java_home
+            # --- УНІВЕРСАЛЬНИЙ ПОШУК JDK 21+ ---
+            java_home = find_jdk_home(min_version=21, max_preferred=23)
 
             # Якщо навіть після цього JDK не знайшли — видаємо інформативне вікно
             if not java_home:

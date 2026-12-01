@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "mod_1_21_4",
 	"version": "${version}",
-	"name": "Mod 1.21.4",
+	"name": "Mod 1.21.11",
 	"description": "A mod that opens a menu on right shift",
 	"authors": [
 		"Example"
@@ -23,8 +23,8 @@
 		]
 	},
 	"depends": {
-		"fabricloader": ">=0.16.7",
-		"minecraft": "~1.21.4",
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
 	},

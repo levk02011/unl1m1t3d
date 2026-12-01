@@ -48,7 +48,7 @@ public class AutoInvisHandler {
 
         int slotIndex = findInventorySlot(player, potionItem);
         if (slotIndex != -1) {
-            player.getInventory().selectedSlot = slotIndex;
+            player.getInventory().setSelectedSlot(slotIndex);
             player.setCurrentHand(net.minecraft.util.Hand.MAIN_HAND);
             player.sendMessage(Text.literal("§6👻 Auto Invis: п'ю зілля невидимості!"), true);
         }
