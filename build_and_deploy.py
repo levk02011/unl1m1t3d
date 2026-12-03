@@ -8,7 +8,62 @@ import os
 import sys
 import shutil
 import subprocess
+import winreg
 from pathlib import Path
+
+
+
+def find_java_21():
+    """
+    Automatically finds Java 21 on the current computer.
+    Searches JAVA_HOME env var, common paths, and Windows registry.
+    Returns JDK directory path or None.
+    """
+    import os
+    java_home = os.environ.get('JAVA_HOME')
+    if java_home and os.path.exists(os.path.join(java_home, 'bin', 'java.exe')):
+        print(f'  Found Java via JAVA_HOME: {java_home}')
+        return java_home
+
+    user_profile = os.environ.get('USERPROFILE', '')
+    common_paths = [
+        r'C:\Program Files\Java\jdk-21',
+        r'C:\Program Files\Java\jdk-21.x',
+        r'C:\Program Files\Eclipse Adoptium\jdk-21',
+        r'C:\Program Files\Eclipse Adoptium\jdk-21.x',
+        os.path.join(user_profile, r'AppData\Local\Programs\Java\jdk-21'),
+        os.path.join(user_profile, r'AppData\Local\Programs\Java\jdk-21.x'),
+        r'C:\Program Files\Java\jre-21',
+        os.path.join(user_profile, r'AppData\Local\Programs\Java\jre-21'),
+    ]
+    for path in common_paths:
+        if os.path.exists(os.path.join(path, 'bin', 'java.exe')):
+            print(f'  Found Java via common path: {path}')
+            return path
+
+    reg_paths = [
+        (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\JavaSoft\Java Development Kit'),
+        (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\JavaSoft\JDK'),
+        (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Eclipse Adoptium\JDK'),
+    ]
+    for hkey, reg_path in reg_paths:
+        try:
+            with winreg.OpenKey(hkey, reg_path) as key:
+                for i in range(winreg.QueryInfoKey(key)[0]):
+                    version_name = winreg.EnumKey(key, i)
+                    if version_name.startswith('21'):
+                        try:
+                            with winreg.OpenKey(key, version_name) as ver_key:
+                                java_home, _ = winreg.QueryValueEx(ver_key, 'JavaHome')
+                                if java_home and os.path.exists(os.path.join(java_home, 'bin', 'java.exe')):
+                                    print(f'  Found Java via registry: {java_home}')
+                                    return java_home
+                        except (FileNotFoundError, OSError):
+                            continue
+        except (FileNotFoundError, OSError):
+            continue
+
+    return None
 
 def main():
     # Визначаємо шляхи
@@ -27,6 +82,18 @@ def main():
         print(f"❌ Папка мода не знайдена: {mod_dir}")
         sys.exit(1)
     
+    # Автовиявлення Java 21 та налаштування JAVA_HOME
+    print("\n🔍 Пошук Java 21...")
+    java_home = find_java_21()
+    if java_home:
+        os.environ['JAVA_HOME'] = java_home
+        java_bin = os.path.join(java_home, 'bin')
+        os.environ['PATH'] = java_bin + os.pathsep + os.environ.get('PATH', '')
+        print(f"  JAVA_HOME встановлено: {java_home}")
+    else:
+        print("  ⚠️ Java 21 не знайдено автоматично!")
+        print("     Будь ласка, встановіть Java 21 або задайте змінну JAVA_HOME.")
+
     # Крок 1: Очистка попередніх збірок
     print("\n📦 Крок 1: Підготовка...")
     if build_dir.exists():
@@ -40,7 +107,8 @@ def main():
             ['gradlew.bat', 'clean', 'build', '--no-daemon'],
             cwd=str(mod_dir),
             capture_output=False,
-            text=True
+            text=True,
+            env=os.environ
         )
         
         if result.returncode != 0:
