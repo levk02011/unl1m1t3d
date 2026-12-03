@@ -1,15 +1,13 @@
 @echo off
 cd /d "%~dp0"
-
-REM Запускаємо перевірку та автоналаштування залежностей (JDK 21, Python, бібліотеки)
+REM Run dependency check and auto-setup (JDK 21, Python, libraries)
 call startcheck.bat
 if errorlevel 1 (
-    echo [!] startcheck.bat завершився з помилкою
+    echo [!] startcheck.bat finished with an error
     pause
     exit /b 1
 )
-
 echo.
-echo [*] Роботу програми завершено.
+echo [*] Program finished.
 pause
 exit /b 0
