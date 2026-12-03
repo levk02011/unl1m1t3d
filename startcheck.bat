@@ -1,6 +1,6 @@
 @echo off
-setlocal enabledelayedexpansion
 chcp 65001 >nul
+setlocal enabledelayedexpansion
 
 echo [*] Перевірка необхідних компонентів...
 echo.
@@ -17,9 +17,9 @@ REM Перевірка JDK (потрібен справжній JDK 21-23 з jav
 echo [*] Перевіряю JDK 21...
 call :find_jdk
 if !JAVA_FOUND! equ 1 (
-    echo [✓] JDK знайдена: версія !FOUND_JAVA_VERSION! ^(!FOUND_JAVA_HOME!^)
+    echo [OK] JDK знайдена: версія !FOUND_JAVA_VERSION! ^(!FOUND_JAVA_HOME!^)
 ) else (
-    echo [✗] Справжня JDK 21 ^(з javac.exe^) не знайдена
+    echo [X] Справжня JDK 21 ^(з javac.exe^) не знайдена
 )
 
 REM Перевірка Python
@@ -34,13 +34,13 @@ if %ERRORLEVEL% equ 0 (
         )
         if !PYTHON_MAJOR! equ 3 (
             set PYTHON_FOUND=1
-            echo [✓] Python знайдена: версія !PYTHON_VERSION!
+            echo [OK] Python знайдена: версія !PYTHON_VERSION!
         )
     )
 )
 
 if !PYTHON_FOUND! equ 0 (
-    echo [✗] Python 3.x не знайдена в системному PATH
+    echo [X] Python 3.x не знайдена в системному PATH
 )
 
 echo.
@@ -55,7 +55,7 @@ REM Якщо чогось немає - качаємо та ставимо
 if !JAVA_FOUND! equ 0 (
     call :download_jdk
     if errorlevel 1 (
-        echo [✗] Критична помилка: Не вдалося встановити JDK 21.
+        echo [X] Критична помилка: Не вдалося встановити JDK 21.
         pause
         exit /b 1
     )
@@ -64,7 +64,7 @@ if !JAVA_FOUND! equ 0 (
 if !PYTHON_FOUND! equ 0 call :download_python
 
 if !JAVA_FOUND! equ 0 (
-    echo [✗] Критична помилка: JDK 21 ^(javac.exe^) не підтверджена після встановлення.
+    echo [X] Критична помилка: JDK 21 ^(javac.exe^) не підтверджена після встановлення.
     pause
     exit /b 1
 )
@@ -84,23 +84,23 @@ set "FINAL_PYTHON="
 
 if exist ".venv\Scripts\python.exe" (
     set "FINAL_PYTHON=.venv\Scripts\python.exe"
-    echo [✓] Використовується віртуальне оточення .venv
+    echo [OK] Використовується віртуальне оточення .venv
 ) else (
     python --version >nul 2>&1
     if !ERRORLEVEL! equ 0 (
         set "FINAL_PYTHON=python"
-        echo [✓] Використовується системний Python з PATH
+        echo [OK] Використовується системний Python з PATH
     ) else if exist "C:\Program Files\Python312\python.exe" (
         set "FINAL_PYTHON=C:\Program Files\Python312\python.exe"
-        echo [✓] Знайдено Python у Program Files
+        echo [OK] Знайдено Python у Program Files
     ) else if exist "%USERPROFILE%\AppData\Local\Programs\Python\Python312\python.exe" (
         set "FINAL_PYTHON=%USERPROFILE%\AppData\Local\Programs\Python\Python312\python.exe"
-        echo [✓] Знайдено Python у AppData Local
+        echo [OK] Знайдено Python у AppData Local
     )
 )
 
 if "%FINAL_PYTHON%"=="" (
-    echo [✗] Критична помилка: Не вдалося знайти інсталяцію Python.
+    echo [X] Критична помилка: Не вдалося знайти інсталяцію Python.
     echo     Будь ласка, запустіть інсталятор з папки download+ вручну.
     pause
     exit /b 1
@@ -116,9 +116,9 @@ REM Перевірка та встановлення PyQt5
 if errorlevel 1 (
     echo [*] Встановлюю PyQt5...
     "%FINAL_PYTHON%" -m pip install PyQt5 --quiet
-    if errorlevel 1 (echo [✗] Не вдалося встановити PyQt5) else (echo [✓] PyQt5 успішно встановлено)
+    if errorlevel 1 (echo [X] Не вдалося встановити PyQt5) else (echo [OK] PyQt5 успішно встановлено)
 ) else (
-    echo [✓] PyQt5 вже встановлено.
+    echo [OK] PyQt5 вже встановлено.
 )
 
 REM Перевірка та встановлення minecraft_launcher_lib
@@ -126,9 +126,9 @@ REM Перевірка та встановлення minecraft_launcher_lib
 if errorlevel 1 (
     echo [*] Встановлюю minecraft_launcher_lib...
     "%FINAL_PYTHON%" -m pip install minecraft-launcher-lib --quiet
-    if errorlevel 1 (echo [✗] Не вдалося встановити minecraft_launcher_lib) else (echo [✓] minecraft_launcher_lib успішно встановлено)
+    if errorlevel 1 (echo [X] Не вдалося встановити minecraft_launcher_lib) else (echo [OK] minecraft_launcher_lib успішно встановлено)
 ) else (
-    echo [✓] minecraft_launcher_lib вже встановлено.
+    echo [OK] minecraft_launcher_lib вже встановлено.
 )
 
 REM Перевірка та встановлення random_username
@@ -136,16 +136,16 @@ REM Перевірка та встановлення random_username
 if errorlevel 1 (
     echo [*] Встановлюю random_username...
     "%FINAL_PYTHON%" -m pip install random-username --quiet
-    if errorlevel 1 (echo [✗] Не вдалося встановити random_username) else (echo [✓] random_username успішно встановлено)
+    if errorlevel 1 (echo [X] Не вдалося встановити random_username) else (echo [OK] random_username успішно встановлено)
 ) else (
-    echo [✓] random_username вже встановлено.
+    echo [OK] random_username вже встановлено.
 )
 
 echo.
 echo [*] Пошук та запуск лаунчера...
-cd /d %~dp0
+cd /d "%~dp0"
 if exist qt_version.py (
-    echo [✓] Файл qt_version.py знайдено. Запуск додатка...
+    echo [OK] Файл qt_version.py знайдено. Запуск додатка...
     echo.
     
     if "%FINAL_PYTHON%"=="python" (
@@ -159,7 +159,7 @@ if exist qt_version.py (
     )
     exit /b 0
 ) else (
-    echo [✗] Помилка: Файл qt_version.py не знайдено в %CD%
+    echo [X] Помилка: Файл qt_version.py не знайдено в %CD%
     pause
     exit /b 1
 )
@@ -170,11 +170,60 @@ exit /b 0
 set JAVA_FOUND=0
 set "FOUND_JAVA_HOME="
 set "FOUND_JAVA_VERSION="
-for /f "tokens=1,2 delims=*" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -Command "$cands = New-Object System.Collections.Generic.List[string]; if ($env:JAVA_HOME) { $cands.Add($env:JAVA_HOME.TrimEnd('\')) }; $cmd = Get-Command javac.exe -ErrorAction SilentlyContinue; if ($cmd) { $cands.Add((Split-Path (Split-Path $cmd.Source -Parent) -Parent)) }; if ($env:ROOT_DIR) { $r = $env:ROOT_DIR.TrimEnd('\'); $cands.Add((Join-Path $r 'jdk-21')); $cands.Add((Join-Path $r 'jdk21')) }; $roots = @(); if ($env:LOCALAPPDATA) { $roots += (Join-Path $env:LOCALAPPDATA 'Programs\Java') }; if ($env:ProgramFiles) { foreach ($s in @('Java','Eclipse Adoptium','Microsoft','Zulu','Amazon Corretto','BellSoft')) { $roots += (Join-Path $env:ProgramFiles $s) } }; if (${env:ProgramFiles(x86)}) { $roots += (Join-Path ${env:ProgramFiles(x86)} 'Java') }; foreach ($rt in $roots) { if (Test-Path -LiteralPath $rt) { $dirs = Get-ChildItem -LiteralPath $rt -Directory -ErrorAction SilentlyContinue; foreach ($d in $dirs) { $cands.Add($d.FullName) } } }; $seen = @{}; $bestPath = ''; $bestScore = -1; $bestVer = ''; foreach ($dir in $cands) { if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }; $rp = (Resolve-Path -LiteralPath $dir -ErrorAction SilentlyContinue).Path; if (-not $rp -or $seen.ContainsKey($rp.ToLower())) { continue }; $seen[$rp.ToLower()] = $true; $jExe = Join-Path $rp 'bin\java.exe'; $jcExe = Join-Path $rp 'bin\javac.exe'; if (-not ((Test-Path -LiteralPath $jExe) -and (Test-Path -LiteralPath $jcExe))) { continue }; try { $psi = New-Object System.Diagnostics.ProcessStartInfo; $psi.FileName = $jcExe; $psi.Arguments = '-version'; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $p = [System.Diagnostics.Process]::Start($psi); $out = $p.StandardOutput.ReadToEnd() + ' ' + $p.StandardError.ReadToEnd(); $p.WaitForExit(); if ($p.ExitCode -ne 0) { continue }; if ($out -match '([0-9]+)(?:\.([0-9._+]+))?') { $maj = [int]$matches[1]; if ($maj -eq 1 -and $matches[2] -match '^([0-9]+)') { $maj = [int]$matches[1] }; if ($maj -ge 21 -and $maj -le 23) { $score = if ($maj -eq 21) { 1000 } else { 500 + $maj }; if ($score -gt $bestScore) { $bestScore = $score; $bestPath = $rp; $bestVer = $matches[0] } } } } catch {} }; if ($bestPath) { Write-Output ($bestPath + '*' + $bestVer) }"') do (
+set "PS_FIND_JDK=%TEMP%\_find_jdk_temp.ps1"
+(
+echo $cands = New-Object System.Collections.Generic.List[string]
+echo if ($env:JAVA_HOME^) { $cands.Add($env:JAVA_HOME.TrimEnd('\'^)^) }
+echo $cmd = Get-Command javac.exe -ErrorAction SilentlyContinue
+echo if ($cmd^) { $cands.Add((Split-Path (Split-Path $cmd.Source -Parent^) -Parent^)^) }
+echo if ($env:ROOT_DIR^) { $r = $env:ROOT_DIR.TrimEnd('\'^); $cands.Add((Join-Path $r 'jdk-21'^)^); $cands.Add((Join-Path $r 'jdk21'^)^) }
+echo $roots = @(^)
+echo if ($env:LOCALAPPDATA^) { $roots += (Join-Path $env:LOCALAPPDATA 'Programs\Java'^) }
+echo if ($env:ProgramFiles^) { foreach ($s in @('Java','Eclipse Adoptium','Microsoft','Zulu','Amazon Corretto','BellSoft'^)^) { $roots += (Join-Path $env:ProgramFiles $s^) } }
+echo if (${env:ProgramFiles(x86)}^) { $roots += (Join-Path ${env:ProgramFiles(x86)} 'Java'^) }
+echo foreach ($rt in $roots^) { if (Test-Path -LiteralPath $rt^) { $dirs = Get-ChildItem -LiteralPath $rt -Directory -ErrorAction SilentlyContinue; foreach ($d in $dirs^) { $cands.Add($d.FullName^) } } }
+echo $seen = @{}
+echo $bestPath = ''
+echo $bestScore = -1
+echo $bestVer = ''
+echo foreach ($dir in $cands^) {
+echo   if (-not $dir -or -not (Test-Path -LiteralPath $dir^)^) { continue }
+echo   $rp = (Resolve-Path -LiteralPath $dir -ErrorAction SilentlyContinue^).Path
+echo   if (-not $rp -or $seen.ContainsKey($rp.ToLower(^)^)^) { continue }
+echo   $seen[$rp.ToLower(^)] = $true
+echo   $jExe = Join-Path $rp 'bin\java.exe'
+echo   $jcExe = Join-Path $rp 'bin\javac.exe'
+echo   if (-not ((Test-Path -LiteralPath $jExe^) -and (Test-Path -LiteralPath $jcExe^)^)^) { continue }
+echo   try {
+echo     $psi = New-Object System.Diagnostics.ProcessStartInfo
+echo     $psi.FileName = $jcExe
+echo     $psi.Arguments = '-version'
+echo     $psi.RedirectStandardOutput = $true
+echo     $psi.RedirectStandardError = $true
+echo     $psi.UseShellExecute = $false
+echo     $psi.CreateNoWindow = $true
+echo     $p = [System.Diagnostics.Process]::Start($psi^)
+echo     $out = $p.StandardOutput.ReadToEnd(^) + ' ' + $p.StandardError.ReadToEnd(^)
+echo     $p.WaitForExit(^)
+echo     if ($p.ExitCode -ne 0^) { continue }
+echo     if ($out -match '([0-9]+)(?:\.([0-9._+]+))?'^) {
+echo       $maj = [int]$matches[1]
+echo       if ($maj -eq 1 -and $matches[2] -match '^([0-9]+)'^) { $maj = [int]$matches[1] }
+echo       if ($maj -ge 21 -and $maj -le 23^) {
+echo         $score = if ($maj -eq 21^) { 1000 } else { 500 + $maj }
+echo         if ($score -gt $bestScore^) { $bestScore = $score; $bestPath = $rp; $bestVer = $matches[0] }
+echo       }
+echo     }
+echo   } catch {}
+echo }
+echo if ($bestPath^) { Write-Output ($bestPath + '*' + $bestVer^) }
+) > "%PS_FIND_JDK%"
+for /f "tokens=1,2 delims=*" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_FIND_JDK%"') do (
     set "FOUND_JAVA_HOME=%%a"
     set "FOUND_JAVA_VERSION=%%b"
     set JAVA_FOUND=1
 )
+del /q "%PS_FIND_JDK%" >nul 2>&1
 exit /b 0
 
 :download_jdk
@@ -215,7 +264,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "    } " ^
     "  }; " ^
     "  if (-not $downloaded) { throw 'Не вдалося завантажити архів JDK 21 з жодного джерела' }; " ^
-    "  Write-Host '[✓] Архів JDK 21 завантажено та перевірено'; " ^
+    "  Write-Host '[OK] Архів JDK 21 завантажено та перевірено'; " ^
     "  if (Test-Path -LiteralPath $extractDir) { Remove-Item -LiteralPath $extractDir -Recurse -Force }; " ^
     "  Write-Host '[*] Розпакування JDK 21...'; " ^
     "  [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir); " ^
@@ -240,7 +289,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "  $verOut = ($p.StandardOutput.ReadToEnd() + ' ' + $p.StandardError.ReadToEnd()).Trim(); " ^
     "  $p.WaitForExit(); " ^
     "  if ($p.ExitCode -ne 0 -or $verOut -notmatch '(?:^|\s)21(?:\.|\+|\s|$)') { throw ('Перевірка javac.exe не пройдена: ' + $verOut) }; " ^
-    "  Write-Host ('[✓] JDK 21 реально встановлена та перевірена: ' + $verOut + ' (' + $targetDir + ')'); " ^
+    "  Write-Host ('[OK] JDK 21 реально встановлена та перевірена: ' + $verOut + ' (' + $targetDir + ')'); " ^
     "  [Environment]::SetEnvironmentVariable('JAVA_HOME', $targetDir, 'User'); " ^
     "  $userPath = [Environment]::GetEnvironmentVariable('PATH', 'User'); " ^
     "  $binDir = Join-Path $targetDir 'bin'; " ^
@@ -248,9 +297,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "  if ($userPath) { $parts = $userPath -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ine $binDir } }; " ^
     "  $newUserPath = (@($binDir) + $parts) -join ';'; " ^
     "  [Environment]::SetEnvironmentVariable('PATH', $newUserPath, 'User'); " ^
-    "  Write-Host '[✓] JAVA_HOME та PATH оновлено для поточного користувача' " ^
+    "  Write-Host '[OK] JAVA_HOME та PATH оновлено для поточного користувача' " ^
     "} catch { " ^
-    "  Write-Host ('[✗] Помилка встановлення JDK 21: ' + $_.Exception.Message); " ^
+    "  Write-Host ('[X] Помилка встановлення JDK 21: ' + $_.Exception.Message); " ^
     "  exit 1 " ^
     "} finally { " ^
     "  if (Test-Path -LiteralPath $extractDir) { Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue }; " ^
@@ -268,11 +317,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "$output = '!DOWNLOAD_DIR!\python-3.12-installer.exe'; " ^
     "try { " ^
     "  Invoke-WebRequest -Uri $url -OutFile $output -UseBasicParsing; " ^
-    "  Write-Host '[✓] Python 3.12 завантажено'; " ^
+    "  Write-Host '[OK] Python 3.12 завантажено'; " ^
     "  Write-Host '[*] Запуск установника Python (тиха інсталяція)...'; " ^
     "  Start-Process -FilePath $output -ArgumentList '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0' -Wait; " ^
-    "  Write-Host '[✓] Python 3.12 встановлена'; " ^
+    "  Write-Host '[OK] Python 3.12 встановлена'; " ^
     "} catch { " ^
-    "  Write-Host '[✗] Помилка завантаження Python: ' + $_.Exception.Message; " ^
+    "  Write-Host '[X] Помилка завантаження Python: ' + $_.Exception.Message; " ^
     "}"
 exit /b 0
